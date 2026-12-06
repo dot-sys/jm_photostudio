@@ -2,11 +2,13 @@
   if (window.GetParentResourceName) return;
   window.fetch = async (url, opts) => {
     console.log('[mock] post', url, opts && opts.body);
+    if (url.endsWith('/dedicate')) setTimeout(() => window.postMessage({ action: 'dedicated', dedication: JSON.parse(opts.body).text, canWrite: false }, '*'), 200);
     if (url.endsWith('/format')) window.postMessage({ action: 'state', format: JSON.parse(opts.body).id, count: 1 }, '*');
     return new Response('{}');
   };
   const locale = {
     format: 'Format', fmt_portrait: 'Porträt', fmt_cabinet: 'Gruppenbild', fmt_panorama: 'Panorama',
+    flip: 'Umdrehen', dedicate: 'Widmen', dedication: 'Schreibe eine Widmung …',
     title: 'Photoatelier', subtitle: 'Lichtbilder seit 1899', section: 'Im Bild', people: '%d / %d Personen',
     too_many: 'Zu viele Personen im Bild.', empty: 'Niemand steht im Bild.', price: 'Preis',
     hint: 'Andere stellen sich mit R an der Kamera ins Bild. Du bestimmst, wann ausgelöst wird.',
@@ -19,7 +21,9 @@
   g.fillStyle = '#7d6f5a'; g.fillRect(0, 0, 300, 400);
   g.fillStyle = '#1a1410'; g.fillRect(170, 90, 60, 160);
   if (location.hash === '#photo') {
-    window.postMessage({ action: 'photo', locale, image: c.toDataURL('image/jpeg'), caption: 'Porträt. Aufgenommen am 06.12.1899 im Photoatelier.', format: formats[0] }, '*');
+    window.postMessage({ action: 'photo', locale, image: c.toDataURL('image/jpeg'), format: formats[0],
+      taken: 'Aufgenommen am 06.12.1899 im Photoatelier Valentine.', dedication: '', canWrite: true, maxLength: 280,
+      viewer: { studioName: 'Photoatelier', handFont: '"Segoe Script", "Lucida Handwriting", "Brush Script MT", cursive', inkColor: '#1a1410' } }, '*');
   } else {
     window.postMessage({ action: 'open', locale, formats, prices: { portrait: 50, cabinet: 100, panorama: 125 }, format: 'cabinet', count: 0 }, '*');
     setTimeout(() => window.postMessage({ action: 'state', format: 'cabinet', count: 3 }, '*'), 300);

@@ -82,8 +82,14 @@ button:disabled { opacity: .4; cursor: default; }
 @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
 
 .viewer { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; background: var(--ink-3); animation: fade .3s var(--ease); }
+  gap: 18px; background: var(--ink-3); animation: fade .3s var(--ease); perspective: 1600px; }
+:root { --hand: cursive; --ink-hand: #1a1410; }
 @keyframes fade { from { opacity: 0; transform: translateY(10px); } }
+.viewer-actions { display: flex; gap: 10px; }
+.card { display: grid; transform-style: preserve-3d; transition: transform .6s var(--ease); --ar: 4 / 3; }
+.card.flipped { transform: rotateY(180deg); }
+.face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; margin: 0; }
+.face.back { transform: rotateY(180deg); display: flex; }
 .holder { padding: 26px; border-radius: 2px; background:
     repeating-linear-gradient(90deg, rgba(233,220,195,.03) 0 2px, transparent 2px 7px),
     linear-gradient(180deg, rgba(28,22,18,1), #1a1410);
@@ -93,8 +99,18 @@ button:disabled { opacity: .4; cursor: default; }
 .mount { background: radial-gradient(ellipse at center, var(--paper), var(--paper-dim) 140%);
   padding: 22px 22px 12px; border-radius: 2px; box-shadow: inset 0 0 18px rgba(26,20,16,.45);
   display: flex; flex-direction: column; align-items: center; }
-.mount img { display: block; height: min(58vh, 560px); max-width: 70vw; aspect-ratio: var(--ar, 4 / 3); object-fit: cover;
+.mount img { display: block; height: min(58vh, 560px); max-width: 70vw; aspect-ratio: var(--ar); object-fit: cover;
   border: 1px solid var(--paper-faint); box-shadow: 0 0 0 6px var(--paper), 0 0 0 7px var(--paper-faint); }
-.mount figcaption { margin-top: 16px; text-align: center; color: #1a1410; }
-.mount .studio { display: block; font: 15px var(--display); letter-spacing: 6px; text-transform: uppercase; }
-.mount .hint { color: #1a1410; opacity: .7; margin-top: 0; }
+.mount figcaption { margin-top: 16px; text-align: center; }
+.studio { display: block; font: 15px var(--display); letter-spacing: 6px; text-transform: uppercase; color: #1a1410; text-align: center; }
+.reverse { flex: 1; min-width: 0; gap: 8px; padding: 26px 30px 16px; overflow: hidden; color: #1a1410; }
+.reverse .rule { width: 60%; border-top: 1px solid var(--paper-faint); position: relative; }
+.reverse .rule::after { content: ""; position: absolute; left: 50%; top: -4px; width: 7px; height: 7px;
+  background: var(--paper-faint); transform: translateX(-50%) rotate(45deg); }
+.taken { font-size: 12px; font-style: italic; letter-spacing: 1px; opacity: .75; text-align: center; }
+.hand { flex: 1; width: 100%; min-height: 0; margin-top: 8px; font: 22px/32px var(--hand); color: var(--ink-hand);
+  white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; text-align: left;
+  background: repeating-linear-gradient(180deg, transparent 0 31px, rgba(26,20,16,.12) 31px 32px); }
+textarea.hand { border: 0; resize: none; outline: none; user-select: text; padding: 0; }
+textarea.hand::placeholder { color: var(--paper-faint); }
+.chars { align-self: flex-end; font-size: 11px; font-style: italic; opacity: .6; }

@@ -7,6 +7,7 @@
   const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 
   let L = {}, formats = [], prices = {}, fmt = null, count = 0, busy = false;
+  let photo = { quality: .82, filter: "none", vignette: .7, flash: true }, card = null;
   const t = k => L[k] ?? k;
   const localize = () => document.querySelectorAll('[data-l]').forEach(e => { e.textContent = t(e.dataset.l); });
 
@@ -64,15 +65,17 @@
     const ctx = out.getContext('2d');
     const scale = Math.max(size.w / src.width, size.h / src.height);
     const sw = size.w / scale, sh = size.h / scale;
-    ctx.filter = 'grayscale(1) sepia(.75) contrast(1.12) brightness(.96)';
+    ctx.filter = photo.filter || 'none';
     ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, size.w, size.h);
     ctx.filter = 'none';
-    const g = ctx.createRadialGradient(size.w / 2, size.h / 2, size.h * .35, size.w / 2, size.h / 2, size.w * .62);
-    g.addColorStop(0, 'rgba(26,20,16,0)');
-    g.addColorStop(1, 'rgba(26,20,16,.7)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, size.w, size.h);
-    return out.toDataURL('image/jpeg', .82);
+    if (photo.vignette > 0) {
+      const g = ctx.createRadialGradient(size.w / 2, size.h / 2, Math.min(size.w, size.h) * .35, size.w / 2, size.h / 2, Math.max(size.w, size.h) * .62);
+      g.addColorStop(0, 'rgba(26,20,16,0)');
+      g.addColorStop(1, `rgba(26,20,16,${photo.vignette})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size.w, size.h);
+    }
+    return out.toDataURL('image/jpeg', photo.quality);
   }
 
   function setCount(n) {
@@ -90,12 +93,11 @@
   function select(id) {
     const chip = [...$('formats').querySelectorAll('.chip')].find(c => c.fmt.id === id);
     if (!chip) return;
-    const f = chip.fmt;
-    fmt = f;
+    fmt = chip.fmt;
     $('formats').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
-    $('current').textContent = t('fmt_' + f.id);
-    $('price').textContent = money(prices[f.id]);
-    $('finder').style.setProperty('--ar', `${f.w} / ${f.h}`);
+    $('current').textContent = t('fmt_' + fmt.id);
+    $('price').textContent = money(prices[fmt.id]);
+    $('finder').style.setProperty('--ar', `${fmt.w} / ${fmt.h}`);
     setCount(count);
   }
 
@@ -103,7 +105,7 @@
     const grid = $('formats');
     grid.replaceChildren();
     fmt = null;
-    formats.filter(f => prices[f.id] != null).forEach(f => {
+    formats.filter(f => prices[f.id]).forEach(f => {
       const b = document.createElement('button');
       b.className = 'chip';
       b.fmt = f;
@@ -132,8 +134,10 @@
       grab = grab || gameView();
       image = develop(grab());
     } catch (e) { console.error(e); }
-    $('flash').hidden = false;
-    setTimeout(() => { $('flash').hidden = true; }, 600);
+    if (photo.flash) {
+      $('flash').hidden = false;
+      setTimeout(() => { $('flash').hidden = true; }, 600);
+    }
     post('photo', { image, format: fmt.id });
   }
 
@@ -144,19 +148,58 @@
     post('cancel');
   }
 
+  function renderBack() {
+    const has = !!card.dedication;
+    $('dedication').textContent = card.dedication || '';
+    $('dedication').hidden = !has;
+    $('write').hidden = !card.canWrite;
+    $('chars').hidden = !card.canWrite;
+    $('dedicate').hidden = !(card.canWrite && $('card').classList.contains('flipped'));
+    if (card.canWrite) {
+      $('write').value = card.dedication || '';
+      $('dedication').hidden = true;
+      updateWrite();
+    }
+  }
+
+  function updateWrite() {
+    const text = $('write').value;
+    $('chars').textContent = `${[...text].length} / ${card.maxLength}`;
+    $('dedicate').disabled = !text.trim() || text.trim() === (card.dedication || '');
+  }
+
+  function flip() {
+    $('card').classList.toggle('flipped');
+    const back = $('card').classList.contains('flipped');
+    $('front').inert = back;
+    $('back').inert = !back;
+    renderBack();
+    if (back && card.canWrite) $('write').focus();
+  }
+
   function closePhoto() {
     if ($('viewer').hidden) return;
     $('viewer').hidden = true;
     $('picture').removeAttribute('src');
+    card = null;
     post('closePhoto');
   }
 
   $('shoot').onclick = shoot;
   $('cancel').onclick = cancel;
+  $('flip').onclick = flip;
   $('closePhoto').onclick = closePhoto;
+  $('write').oninput = updateWrite;
+  $('dedicate').onclick = () => {
+    const text = $('write').value.trim();
+    if (!text) return;
+    $('dedicate').disabled = true;
+    post('dedicate', { text });
+  };
   $('viewer').onclick = e => { if (e.target === $('viewer')) closePhoto(); };
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (document.activeElement === $('write')) return $('write').blur();
     closePhoto();
     cancel();
   });
@@ -167,9 +210,11 @@
       L = m.locale || {};
       formats = m.formats || [];
       prices = m.prices || {};
+      photo = Object.assign(photo, m.photo || {});
       count = m.count || 0;
       busy = false;
       localize();
+      if (m.title) $('title').textContent = m.title;
       renderFormats();
       select(m.format);
       if (!fmt) return post('cancel');
@@ -183,15 +228,30 @@
       $('app').hidden = true;
       $('finder').hidden = true;
     } else if (m.action === 'photo') {
-      if (typeof m.image !== 'string' || !m.image.startsWith('data:image/jpeg;base64,')) return post('closePhoto');
+      if (typeof m.image !== 'string' || !/^(data:image\/jpeg;base64,|https:\/\/)/.test(m.image)) return post('closePhoto');
       L = m.locale || L;
       localize();
+      const v = m.viewer || {};
+      if (v.handFont) document.documentElement.style.setProperty('--hand', v.handFont);
+      if (v.inkColor) document.documentElement.style.setProperty('--ink-hand', v.inkColor);
+      document.querySelectorAll('.studio').forEach(s => { s.textContent = v.studioName || t('title'); });
+      card = { dedication: m.dedication || '', canWrite: !!m.canWrite, maxLength: m.maxLength || 280 };
+      $('write').maxLength = card.maxLength;
+      $('write').placeholder = t('dedication');
       const f = m.format || { w: 4, h: 3 };
-      $('picture').style.setProperty('--ar', `${f.w} / ${f.h}`);
+      $('card').style.setProperty('--ar', `${f.w} / ${f.h}`);
       $('picture').src = m.image;
-      $('caption').textContent = m.caption || '';
+      $('taken').textContent = m.taken || '';
+      $('card').classList.remove('flipped');
+      $('front').inert = false;
+      $('back').inert = true;
+      renderBack();
       $('viewer').hidden = false;
-      $('closePhoto').focus();
+      $('flip').focus();
+    } else if (m.action === 'dedicated' && card) {
+      card.dedication = m.dedication || '';
+      card.canWrite = !!m.canWrite;
+      renderBack();
     }
   });
 })();

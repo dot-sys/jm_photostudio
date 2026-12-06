@@ -1,9 +1,8 @@
 local Core = exports.vorp_core:GetCore()
-local prop, cam, group
-local prompts = {}
-local shooting, viewing = false, false
+local cam, group
+local props, blips, prompts = {}, {}, {}
+local shooting, viewing, photoId = nil, false, nil
 local pose, returnTo
-local MOVE = { 0x4D8FB4C1, 0xFDA83190, 0x8FFC75D6, 0xD9D0E1C0, 0xDB096B85, 0xDE794E3E }
 
 local function newPrompt(key, text)
     local id = Citizen.InvokeNative(0x04F97DE45A519419, Citizen.ResultAsInteger())
@@ -24,42 +23,57 @@ local function setPrompt(p, show)
     Citizen.InvokeNative(0x8A0FB4D03A630D21, p.id, show)
 end
 
-local function showGroup()
-    Citizen.InvokeNative(0xC65A45D4453C2627, group, CreateVarString(10, 'LITERAL_STRING', Locale.title), 0, 0, 0, 0)
+local function showGroup(label)
+    Citizen.InvokeNative(0xC65A45D4453C2627, group, CreateVarString(10, 'LITERAL_STRING', label), 0, 0, 0, 0)
 end
 
 local function pressed(p)
     return Citizen.InvokeNative(0xC92AC953F0A982AE, p.id, 0, Citizen.ResultAsInteger()) == 1
 end
 
-local function spawnProp()
-    RequestModel(Config.PropModel)
+local function spawnProp(s)
+    if not s.prop then return end
+    local model = GetHashKey(s.prop)
+    RequestModel(model)
     local t = GetGameTimer() + 5000
-    while not HasModelLoaded(Config.PropModel) and GetGameTimer() < t do Wait(50) end
-    if not HasModelLoaded(Config.PropModel) then return end
-    local c = Config.Camera
-    prop = CreateObject(Config.PropModel, c.x, c.y, c.z, false, false, false)
-    SetModelAsNoLongerNeeded(Config.PropModel)
-    if not DoesEntityExist(prop) then return end
-    SetEntityHeading(prop, Config.Heading + Config.PropYaw)
-    FreezeEntityPosition(prop, true)
+    while not HasModelLoaded(model) and GetGameTimer() < t do Wait(50) end
+    if not HasModelLoaded(model) then return end
+    local obj = CreateObject(model, s.camera.x, s.camera.y, s.camera.z, false, false, false)
+    SetModelAsNoLongerNeeded(model)
+    if not DoesEntityExist(obj) then return end
+    SetEntityHeading(obj, s.heading + s.propYaw)
+    FreezeEntityPosition(obj, true)
+    props[#props + 1] = obj
 end
 
-local function place(ped, pos, heading)
+local function addBlip(s)
+    if not s.blip then return end
+    local b = Citizen.InvokeNative(0x554D9D53F696D002, 1664425300, s.camera.x, s.camera.y, s.camera.z)
+    SetBlipSprite(b, GetHashKey(s.blip.sprite), true)
+    Citizen.InvokeNative(0x9CB1A1623062F402, b, s.blip.name or s.label)
+    blips[#blips + 1] = b
+end
+
+local function place(ent, pos, heading)
     local found, gz = GetGroundZFor_3dCoord(pos.x, pos.y, pos.z + 1.0, false)
-    SetEntityCoordsNoOffset(ped, pos.x, pos.y, found and gz or pos.z, false, false, false)
-    if heading then SetEntityHeading(ped, heading) end
+    SetEntityCoordsNoOffset(ent, pos.x, pos.y, found and gz or pos.z, false, false, false)
+    if heading then SetEntityHeading(ent, heading) end
+end
+
+local function hud(show)
+    if not Config.HideHud then return end
+    DisplayRadar(show)
+    DisplayHud(show)
 end
 
 local function stopShooting()
     if not shooting then return end
-    shooting = false
+    shooting = nil
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'close' })
-    RenderScriptCams(false, true, 400, true, true)
+    RenderScriptCams(false, true, Config.CameraEase, true, true)
     if cam then DestroyCam(cam, false) cam = nil end
-    DisplayRadar(true)
-    DisplayHud(true)
+    hud(true)
 end
 
 local function release()
@@ -74,7 +88,7 @@ end
 local function pin()
     while pose do
         local ped = PlayerPedId()
-        for _, c in ipairs(MOVE) do DisableControlAction(0, c, true) end
+        for _, c in ipairs(Config.LockedControls) do DisableControlAction(0, c, true) end
         if IsPedDeadOrDying(ped, true) then
             TriggerServerEvent('jm_photostudio:leave')
             release()
@@ -82,15 +96,27 @@ local function pin()
         end
         if #(GetEntityCoords(ped).xy - pose.pos.xy) > Config.PinDistance then place(ped, pose.pos, pose.heading) end
         setPrompt(prompts.leave, true)
-        showGroup()
+        showGroup(pose.label)
         if pressed(prompts.leave) then TriggerServerEvent('jm_photostudio:leave') end
         Wait(0)
     end
 end
 
-RegisterNetEvent('jm_photostudio:pose', function(fmt, i)
-    local pos = Config.SlotCoords(fmt, i)
+local function keepOut(s, ped)
+    if pose or Config.BlockArea == 'never' then return end
+    if Config.BlockArea == 'session' and GlobalState['jm_photostudio:' .. s.id] ~= true then return end
+    local ent = IsPedOnMount(ped) and GetMount(ped) or ped
+    local off = GetEntityCoords(ent) - s.frame
+    local flat = vector3(off.x, off.y, 0.0)
+    if #flat >= s.stage.radius or math.abs(off.z) > 3.0 then return end
+    local dir = #flat > 0.01 and flat / #flat or -s.fwd
+    place(ent, s.frame + dir * (s.stage.radius + 0.3))
+end
+
+RegisterNetEvent('jm_photostudio:pose', function(sid, fmt, i)
+    local pos = Config.SlotCoords(sid, fmt, i)
     if not pos then return end
+    local s = Config.StudioById[sid]
     local ped = PlayerPedId()
     local first = pose == nil
     if first then
@@ -98,24 +124,25 @@ RegisterNetEvent('jm_photostudio:pose', function(fmt, i)
         returnTo = vector4(c.x, c.y, c.z, GetEntityHeading(ped))
         Core.NotifyRightTip(Locale.posing, 4000)
     end
-    pose = { pos = pos, heading = (Config.Heading + 180.0) % 360.0 }
+    pose = { pos = pos, heading = (s.heading + 180.0) % 360.0, label = s.label }
     place(ped, pose.pos, pose.heading)
     if first then CreateThread(pin) end
 end)
 
 RegisterNetEvent('jm_photostudio:release', release)
 
-RegisterNetEvent('jm_photostudio:open', function(prices, fmt)
-    if shooting or viewing or pose then return TriggerServerEvent('jm_photostudio:cancel') end
-    shooting = true
-    local l = Config.Lens
-    cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', l.x, l.y, l.z, Config.Pitch, 0.0, Config.Heading, Config.Fov, false, 0)
+RegisterNetEvent('jm_photostudio:open', function(sid, prices, fmt)
+    local s = Config.StudioById[sid]
+    if not s or shooting or viewing or pose then return TriggerServerEvent('jm_photostudio:cancel') end
+    shooting = sid
+    local l = s.lensPos
+    cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', l.x, l.y, l.z, s.lens.pitch, 0.0, s.heading, s.lens.fov, false, 0)
     SetCamActive(cam, true)
-    RenderScriptCams(true, true, 400, true, true)
-    DisplayRadar(false)
-    DisplayHud(false)
+    RenderScriptCams(true, true, Config.CameraEase, true, true)
+    hud(false)
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', locale = Locale, prices = prices, formats = Config.Formats, format = fmt, count = 0 })
+    SendNUIMessage({ action = 'open', locale = Locale, title = s.label, prices = prices, formats = Config.Formats,
+        format = fmt, count = 0, photo = Config.Photo })
     CreateThread(function()
         while shooting do
             if IsPedDeadOrDying(PlayerPedId(), true) then
@@ -133,12 +160,17 @@ end)
 
 RegisterNetEvent('jm_photostudio:close', stopShooting)
 
-RegisterNetEvent('jm_photostudio:show', function(image, caption, format)
-    if shooting or type(image) ~= 'string' then return end
-    viewing = true
+RegisterNetEvent('jm_photostudio:show', function(id, image, info)
+    if shooting or type(image) ~= 'string' or type(info) ~= 'table' then return end
+    viewing, photoId = true, id
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'photo', locale = Locale, image = image, caption = caption,
-        format = Config.FormatById[format] or Config.FormatById.cabinet })
+    SendNUIMessage({ action = 'photo', locale = Locale, image = image, viewer = Config.Viewer,
+        maxLength = Config.Dedication.maxLength, format = Config.FormatById[info.format] or Config.FormatById.cabinet,
+        taken = info.taken, dedication = info.dedication, canWrite = info.canWrite })
+end)
+
+RegisterNetEvent('jm_photostudio:dedicated', function(id, text, editable)
+    if viewing and id == photoId then SendNUIMessage({ action = 'dedicated', dedication = text, canWrite = editable }) end
 end)
 
 RegisterNUICallback('format', function(data, cb)
@@ -164,42 +196,50 @@ RegisterNUICallback('photo', function(data, cb)
     cb({})
 end)
 
+RegisterNUICallback('dedicate', function(data, cb)
+    local text = data and data.text
+    if viewing and photoId and type(text) == 'string' and #text <= Config.Dedication.maxLength * 4 then
+        TriggerServerEvent('jm_photostudio:dedicate', photoId, text)
+    end
+    cb({})
+end)
+
 RegisterNUICallback('closePhoto', function(_, cb)
-    viewing = false
+    viewing, photoId = false, nil
     SetNuiFocus(false, false)
     cb({})
 end)
 
 CreateThread(function()
-    spawnProp()
     group = GetRandomIntInRange(0, 0xffffff)
-    prompts.start = newPrompt(Config.UseKey, Locale.prompt)
-    prompts.join = newPrompt(Config.JoinKey, Locale.join)
-    prompts.leave = newPrompt(Config.JoinKey, Locale.leave)
+    prompts.start = newPrompt(Config.Keys.Start, Locale.prompt)
+    prompts.join = newPrompt(Config.Keys.Join, Locale.join)
+    prompts.leave = newPrompt(Config.Keys.Leave, Locale.leave)
+    for _, s in ipairs(Config.Studios) do
+        spawnProp(s)
+        addBlip(s)
+    end
     while true do
         local sleep = 1000
         local ped = PlayerPedId()
         local pos = GetEntityCoords(ped)
-        local d = #(pos - Config.Camera)
-        if d < 20.0 then sleep = 250 end
-        if not pose then
-            local ent = IsPedOnMount(ped) and GetMount(ped) or ped
-            local off = GetEntityCoords(ent) - Config.Frame
-            local flat = vector3(off.x, off.y, 0.0)
-            if #flat < Config.FrameRadius and math.abs(off.z) < 3.0 then
-                local dir = #flat > 0.01 and flat / #flat or vector3(0.0, -1.0, 0.0)
-                place(ent, Config.Frame + dir * (Config.FrameRadius + 0.3))
+        local here
+        for _, s in ipairs(Config.Studios) do
+            local d = #(pos - s.camera)
+            if d < 20.0 then
+                sleep = 250
+                keepOut(s, ped)
+                if d <= Config.PromptRadius then here = s end
             end
         end
-        local idle = d <= Config.Radius and not shooting and not viewing and not pose and not IsPedDeadOrDying(ped, true)
-        local open = GlobalState.jm_photostudio == true
-        if idle then
+        if here and not shooting and not viewing and not pose and not IsPedDeadOrDying(ped, true) then
+            local open = GlobalState['jm_photostudio:' .. here.id] == true
             sleep = 0
             setPrompt(prompts.start, not open)
             setPrompt(prompts.join, open)
-            showGroup()
-            if not open and pressed(prompts.start) then TriggerServerEvent('jm_photostudio:start') end
-            if open and pressed(prompts.join) then TriggerServerEvent('jm_photostudio:join') end
+            showGroup(here.label)
+            if not open and pressed(prompts.start) then TriggerServerEvent('jm_photostudio:start', here.id) end
+            if open and pressed(prompts.join) then TriggerServerEvent('jm_photostudio:join', here.id) end
         else
             setPrompt(prompts.start, false)
             setPrompt(prompts.join, false)
@@ -211,11 +251,11 @@ end)
 AddEventHandler('onResourceStop', function(r)
     if r ~= GetCurrentResourceName() then return end
     for _, p in pairs(prompts) do Citizen.InvokeNative(0x00EDE88D4D13CF59, p.id) end
-    if prop and DoesEntityExist(prop) then DeleteEntity(prop) end
+    for _, o in ipairs(props) do if DoesEntityExist(o) then DeleteEntity(o) end end
+    for _, b in ipairs(blips) do RemoveBlip(b) end
     if cam then DestroyCam(cam, false) end
     if pose then release() end
     RenderScriptCams(false, false, 0, true, true)
-    DisplayRadar(true)
-    DisplayHud(true)
+    hud(true)
     SetNuiFocus(false, false)
 end)

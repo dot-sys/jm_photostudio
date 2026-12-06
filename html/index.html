@@ -9,7 +9,7 @@
 <div id="finder" class="finder" hidden></div>
 <div id="app" class="panel side" hidden>
   <div class="panel-header">
-    <h1 data-l="title"></h1>
+    <h1 id="title" data-l="title"></h1>
     <span class="subtitle" data-l="subtitle"></span>
   </div>
   <div class="section">
@@ -40,16 +40,29 @@
 </div>
 <div id="flash" class="flash" hidden></div>
 <div id="viewer" class="viewer" hidden>
-  <figure class="holder">
-    <div class="mount">
-      <img id="picture" alt="">
-      <figcaption>
-        <span class="studio" data-l="studio"></span>
-        <span id="caption" class="hint"></span>
-      </figcaption>
+  <div id="card" class="card">
+    <figure id="front" class="face holder">
+      <div class="mount">
+        <img id="picture" alt="">
+        <figcaption><span class="studio"></span></figcaption>
+      </div>
+    </figure>
+    <div id="back" class="face holder back">
+      <div class="mount reverse">
+        <span class="studio"></span>
+        <span class="rule"></span>
+        <span id="taken" class="taken"></span>
+        <div id="dedication" class="hand"></div>
+        <textarea id="write" class="hand" rows="5" spellcheck="false"></textarea>
+        <span id="chars" class="chars"></span>
+      </div>
     </div>
-  </figure>
-  <button id="closePhoto" class="btn-secondary" data-l="close"></button>
+  </div>
+  <div class="viewer-actions">
+    <button id="dedicate" class="btn-primary" data-l="dedicate" hidden></button>
+    <button id="flip" class="btn-secondary" data-l="flip"></button>
+    <button id="closePhoto" class="btn-secondary" data-l="close"></button>
+  </div>
 </div>
 <canvas id="gl" hidden></canvas>
 <script src="js/app.js"></script>
