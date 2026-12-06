@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="finder" class="finder" hidden></div>
+<div id="app" class="panel side" hidden>
+  <div class="panel-header">
+    <h1 data-l="title"></h1>
+    <span class="subtitle" data-l="subtitle"></span>
+  </div>
+  <div class="section">
+    <div class="section-header">
+      <h3 data-l="section"></h3>
+      <span id="count" class="current-label"></span>
+    </div>
+    <div id="status" class="hint"></div>
+  </div>
+  <div class="section">
+    <div class="section-header">
+      <h3 data-l="price"></h3>
+      <span id="price" class="current-label"></span>
+    </div>
+    <div class="hint" data-l="hint"></div>
+  </div>
+  <div class="panel-footer">
+    <button id="shoot" class="btn-primary" data-l="shoot"></button>
+    <button id="cancel" class="btn-secondary" data-l="cancel"></button>
+  </div>
+</div>
+<div id="flash" class="flash" hidden></div>
+<div id="viewer" class="viewer" hidden>
+  <figure class="holder">
+    <div class="mount">
+      <img id="picture" alt="">
+      <figcaption>
+        <span class="studio" data-l="studio"></span>
+        <span id="caption" class="hint"></span>
+      </figcaption>
+    </div>
+  </figure>
+  <button id="closePhoto" class="btn-secondary" data-l="close"></button>
+</div>
+<canvas id="gl" hidden></canvas>
+<script src="js/app.js"></script>
+<script src="js/mock.js"></script>
+</body>
+</html>

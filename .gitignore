@@ -56,3 +56,6 @@ server-data/cache/
 *.zip
 *.rar
 *.7z
+
+# Stored photos
+server/photos/*.txt
