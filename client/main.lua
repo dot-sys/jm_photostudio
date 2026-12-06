@@ -187,7 +187,7 @@ RegisterNetEvent('jm_photostudio:open', function(sid, prices, fmt, seconds)
     hud(false)
     SetNuiFocus(true, true)
     SendNUIMessage({ action = 'open', locale = Locale, title = s.label, prices = prices, formats = Config.Formats,
-        format = fmt, count = 0, photo = Config.Photo })
+        format = fmt, count = 0, photo = Config.Photo, aim = Config.Aim, pitch = s.lens.pitch, fov = s.lens.fov })
     local deadline = GetGameTimer() + (tonumber(seconds) or 0) * 1000
     CreateThread(function()
         local lastLeft
@@ -223,6 +223,20 @@ end)
 
 RegisterNetEvent('jm_photostudio:dedicated', function(id, text, editable)
     if viewing and id == photoId then SendNUIMessage({ action = 'dedicated', dedication = text, canWrite = editable }) end
+end)
+
+RegisterNUICallback('aim', function(data, cb)
+    local s = shooting and Config.StudioById[shooting]
+    local yaw, pitch, fov = tonumber(data and data.yaw), tonumber(data and data.pitch), tonumber(data and data.fov)
+    if s and cam and yaw and pitch and fov then
+        local a = Config.Aim
+        yaw = math.max(-a.yaw, math.min(a.yaw, yaw))
+        pitch = math.max(a.pitchMin, math.min(a.pitchMax, pitch))
+        fov = math.max(a.fovMin, math.min(a.fovMax, fov))
+        SetCamRot(cam, pitch, 0.0, s.heading + yaw, 2)
+        SetCamFov(cam, fov)
+    end
+    cb({})
 end)
 
 RegisterNUICallback('format', function(data, cb)

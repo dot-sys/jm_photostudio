@@ -20,6 +20,15 @@ Config.LockedControls = {                             -- disabled while posing
 }
 Config.CameraEase    = 400                            -- ms camera blend
 Config.HideHud       = true                           -- hide hud behind lens
+Config.Aim = {                                        -- photographer aims, lens stays put
+    yaw        = 35.0,                                -- max swing left/right
+    pitchMin   = -25.0,
+    pitchMax   = 15.0,
+    fovMin     = 12.0,                                -- most zoomed in
+    fovMax     = 70.0,                                -- most zoomed out
+    sensitivity = 0.08,                               -- degrees per pixel dragged
+    zoomStep   = 2.5,                                 -- fov per wheel notch
+}
 
 Config.Studios = {
     {

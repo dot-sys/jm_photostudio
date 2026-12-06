@@ -75,6 +75,9 @@ button:disabled { opacity: .4; cursor: default; }
 .finder { position: fixed; left: 50%; top: 50%; height: 86vh; max-width: 92vw; aspect-ratio: var(--ar, 4 / 3); transform: translate(-50%, -50%);
   border: 1px solid var(--rule-strong); outline: 1px solid var(--rule); outline-offset: -12px;
   box-shadow: 0 0 0 100vmax var(--ink-3); pointer-events: none; }
+body.aiming { cursor: crosshair; }
+body.aiming.dragging { cursor: move; }
+.side { cursor: default; }
 .finder::before, .finder::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--rule-strong); }
 .finder::before { width: 24px; height: 1px; transform: translate(-50%, -50%); }
 .finder::after { width: 1px; height: 24px; transform: translate(-50%, -50%); }

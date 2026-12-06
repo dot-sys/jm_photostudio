@@ -141,8 +141,46 @@
     post('photo', { image, format: fmt.id });
   }
 
+  let aim = null, view = null, sent = false, drag = null;
+
+  function sendAim() {
+    if (sent || !view) return;
+    sent = true;
+    requestAnimationFrame(() => { sent = false; post('aim', view); });
+  }
+
+  function steer(dyaw, dpitch, dfov) {
+    if (!aim || !view || busy) return;
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    const k = aim.sensitivity * view.fov / view.fov0;
+    view.yaw = clamp(view.yaw + dyaw * k, -aim.yaw, aim.yaw);
+    view.pitch = clamp(view.pitch + dpitch * k, aim.pitchMin, aim.pitchMax);
+    view.fov = clamp(view.fov + dfov, aim.fovMin, aim.fovMax);
+    sendAim();
+  }
+
+  const aimable = e => !$('app').hidden && !e.target.closest('#app');
+  document.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !aimable(e)) return;
+    drag = { x: e.clientX, y: e.clientY };
+    document.body.classList.add('dragging');
+  });
+  document.addEventListener('mousemove', e => {
+    if (!drag) return;
+    steer(-(e.clientX - drag.x), -(e.clientY - drag.y), 0);
+    drag = { x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener('mouseup', () => { drag = null; document.body.classList.remove('dragging'); });
+  document.addEventListener('wheel', e => { if (aim && aimable(e)) steer(0, 0, Math.sign(e.deltaY) * aim.zoomStep); }, { passive: true });
+  document.addEventListener('dblclick', e => {
+    if (!aimable(e) || !view) return;
+    Object.assign(view, { yaw: 0, pitch: view.pitch0, fov: view.fov0 });
+    sendAim();
+  });
+
   function cancel() {
     if ($('app').hidden || busy) return;
+    document.body.classList.remove('aiming', 'dragging');
     $('app').hidden = true;
     $('finder').hidden = true;
     post('cancel');
@@ -218,6 +256,9 @@
       renderFormats();
       select(m.format);
       if (!fmt) return post('cancel');
+      aim = m.aim || null;
+      view = aim ? { yaw: 0, pitch: m.pitch || 0, fov: m.fov || 45, pitch0: m.pitch || 0, fov0: m.fov || 45 } : null;
+      document.body.classList.toggle('aiming', !!aim);
       $('finder').hidden = false;
       $('app').hidden = false;
       $('cancel').focus();
@@ -228,6 +269,8 @@
       const s = Math.max(0, m.seconds | 0);
       $('timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     } else if (m.action === 'close') {
+      drag = null;
+      document.body.classList.remove('aiming', 'dragging');
       $('app').hidden = true;
       $('finder').hidden = true;
     } else if (m.action === 'photo') {

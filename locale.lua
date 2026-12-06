@@ -21,6 +21,7 @@ Locale = {
     empty        = 'Niemand steht im Bild.',
     price        = 'Preis',
     hint         = 'Andere stellen sich mit R an der Kamera ins Bild. Du bestimmst, wann ausgelöst wird.',
+    aim_hint     = 'Ziehen schwenkt, Mausrad zoomt, Doppelklick setzt zurück.',
     shoot        = 'Auslösen',
     cancel       = 'Abbrechen',
     close        = 'Schließen',
