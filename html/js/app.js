@@ -88,7 +88,7 @@
     $('formats').querySelectorAll('.chip').forEach(c => { c.disabled = n > c.fmt.max; });
   }
 
-  const money = v => `$${Number(v || 0).toFixed(2)}`;
+  const money = v => `$${Number(v || 0).toFixed(2).replace(/\.00$/, '')}`;
 
   function select(id) {
     const chip = [...$('formats').querySelectorAll('.chip')].find(c => c.fmt.id === id);
@@ -224,6 +224,9 @@
     } else if (m.action === 'state') {
       count = m.count || 0;
       select(m.format);
+    } else if (m.action === 'timer') {
+      const s = Math.max(0, m.seconds | 0);
+      $('timer').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     } else if (m.action === 'close') {
       $('app').hidden = true;
       $('finder').hidden = true;

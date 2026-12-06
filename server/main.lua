@@ -215,7 +215,7 @@ RegisterNetEvent('jm_photostudio:start', function(sid)
     end
     sessions[sid] = { owner = src, t = os.time(), format = fmt, posers = {} }
     GlobalState['jm_photostudio:' .. sid] = true
-    TriggerClientEvent('jm_photostudio:open', src, sid, prices(sid), fmt)
+    TriggerClientEvent('jm_photostudio:open', src, sid, prices(sid), fmt, Config.SessionTime)
 end)
 
 RegisterNetEvent('jm_photostudio:join', function(sid)

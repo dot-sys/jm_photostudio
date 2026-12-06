@@ -4,6 +4,13 @@ Config.Keys = {                                       -- control hashes
     Start = 0xCEFD9220,                               -- E, open session
     Join  = 0xE30CD707,                               -- R, step into picture
     Leave = 0xE30CD707,                               -- R, leave picture
+    Sit   = 0xB2F377E8,                               -- F, chair on or off
+}
+Config.Chair = {                                      -- poser may sit, false disables
+    model    = 'p_chair04x',                          -- also a jm_animations seat
+    yaw      = 0.0,                                   -- fix if chair faces backwards
+    scenario = 'PROP_HUMAN_SEAT_CHAIR',
+    height   = 0.5,                                   -- seat above ground
 }
 Config.PromptRadius  = 1.5                            -- prompt distance to camera
 Config.PinDistance   = 0.4                            -- drift before snapping back
@@ -35,8 +42,12 @@ Config.Formats = {                                    -- ordered; prices in conf
         slots = { vector2(0.0, -1.2) },               -- x right, y away from camera
     },
     {
+        id = 'couple', w = 768, h = 1024,             -- Hochformat, two people
+        slots = { vector2(-0.4, -1.0), vector2(0.4, -1.0) },
+    },
+    {
         id = 'cabinet', w = 1024, h = 768,            -- Querformat
-        slots = { vector2(0.0, 0.0), vector2(-0.9, 0.0), vector2(0.9, 0.0), vector2(-0.45, 0.7), vector2(0.45, 0.7) },
+        slots = { vector2(0.0, 0.0), vector2(-0.9, 0.0), vector2(0.9, 0.0) },
     },
     {
         id = 'panorama', w = 1280, h = 640,           -- Breitformat

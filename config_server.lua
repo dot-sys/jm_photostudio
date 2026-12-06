@@ -1,5 +1,6 @@
 Config.Prices = {                -- dollars per format
     portrait = 50.0,
+    couple   = 75.0,
     cabinet  = 100.0,
     panorama = 125.0,
 }
@@ -9,7 +10,7 @@ Config.StudioPrices = {          -- per studio overrides, false disables
 Config.Currency    = 0           -- 0 money, 1 gold
 Config.Jobs        = false       -- or { photographer = 0 }, job = min grade
 Config.Item        = 'jm_photo'
-Config.SessionTime = 180         -- seconds until session expires
+Config.SessionTime = 300         -- seconds until session expires
 Config.Cooldown    = 3000        -- ms between actions
 Config.MaxImage    = 600000      -- max base64 characters
 Config.DateFormat  = '%d.%m.1899'  -- os.date pattern on the back

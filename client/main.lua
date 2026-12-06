@@ -2,7 +2,7 @@ local Core = exports.vorp_core:GetCore()
 local cam, group
 local props, blips, prompts = {}, {}, {}
 local shooting, viewing, photoId = nil, false, nil
-local pose, returnTo
+local pose, returnTo, chair
 
 local function newPrompt(key, text)
     local id = Citizen.InvokeNative(0x04F97DE45A519419, Citizen.ResultAsInteger())
@@ -76,11 +76,46 @@ local function stopShooting()
     hud(true)
 end
 
+local function loadModel(name)
+    local model = GetHashKey(name)
+    RequestModel(model)
+    local t = GetGameTimer() + 5000
+    while not HasModelLoaded(model) and GetGameTimer() < t do Wait(50) end
+    return HasModelLoaded(model) and model
+end
+
+local function standUp(ped)
+    if not chair then return end
+    if DoesEntityExist(chair) then DeleteEntity(chair) end
+    chair = nil
+    ClearPedTasks(ped)
+    if pose then place(ped, pose.pos, pose.heading) end
+end
+
+local function sitDown(ped)
+    if chair or not Config.Chair then return end
+    local model = loadModel(Config.Chair.model)
+    if not model or not pose then return end
+    local p = pose.pos
+    local found, gz = GetGroundZFor_3dCoord(p.x, p.y, p.z + 1.0, false)
+    local z = found and gz or p.z
+    chair = CreateObject(model, p.x, p.y, z, true, true, false)
+    SetModelAsNoLongerNeeded(model)
+    if not DoesEntityExist(chair) then chair = nil return end
+    SetEntityHeading(chair, (pose.heading + 180.0 + Config.Chair.yaw) % 360.0)
+    FreezeEntityPosition(chair, true)
+    TaskStartScenarioAtPosition(ped, GetHashKey(Config.Chair.scenario), p.x, p.y, z + Config.Chair.height, pose.heading,
+        -1, true, true, 0, -1.0, false)
+end
+
 local function release()
     if not pose then return end
+    local ped = PlayerPedId()
+    standUp(ped)
     pose = nil
     setPrompt(prompts.leave, false)
-    local ped = PlayerPedId()
+    setPrompt(prompts.sit, false)
+    setPrompt(prompts.stand, false)
     if returnTo and not IsPedDeadOrDying(ped, true) then place(ped, returnTo.xyz, returnTo.w) end
     returnTo = nil
 end
@@ -94,10 +129,18 @@ local function pin()
             release()
             break
         end
-        if #(GetEntityCoords(ped).xy - pose.pos.xy) > Config.PinDistance then place(ped, pose.pos, pose.heading) end
+        local limit = chair and math.max(Config.PinDistance, 1.0) or Config.PinDistance
+        if #(GetEntityCoords(ped).xy - pose.pos.xy) > limit then place(ped, pose.pos, pose.heading) end
         setPrompt(prompts.leave, true)
+        if Config.Chair then
+            setPrompt(prompts.sit, not chair)
+            setPrompt(prompts.stand, chair ~= nil)
+        end
         showGroup(pose.label)
         if pressed(prompts.leave) then TriggerServerEvent('jm_photostudio:leave') end
+        if Config.Chair and pressed(chair and prompts.stand or prompts.sit) then
+            if chair then standUp(ped) else sitDown(ped) end
+        end
         Wait(0)
     end
 end
@@ -123,6 +166,8 @@ RegisterNetEvent('jm_photostudio:pose', function(sid, fmt, i)
         local c = GetEntityCoords(ped)
         returnTo = vector4(c.x, c.y, c.z, GetEntityHeading(ped))
         Core.NotifyRightTip(Locale.posing, 4000)
+    else
+        standUp(ped)
     end
     pose = { pos = pos, heading = (s.heading + 180.0) % 360.0, label = s.label }
     place(ped, pose.pos, pose.heading)
@@ -131,7 +176,7 @@ end)
 
 RegisterNetEvent('jm_photostudio:release', release)
 
-RegisterNetEvent('jm_photostudio:open', function(sid, prices, fmt)
+RegisterNetEvent('jm_photostudio:open', function(sid, prices, fmt, seconds)
     local s = Config.StudioById[sid]
     if not s or shooting or viewing or pose then return TriggerServerEvent('jm_photostudio:cancel') end
     shooting = sid
@@ -143,13 +188,20 @@ RegisterNetEvent('jm_photostudio:open', function(sid, prices, fmt)
     SetNuiFocus(true, true)
     SendNUIMessage({ action = 'open', locale = Locale, title = s.label, prices = prices, formats = Config.Formats,
         format = fmt, count = 0, photo = Config.Photo })
+    local deadline = GetGameTimer() + (tonumber(seconds) or 0) * 1000
     CreateThread(function()
+        local lastLeft
         while shooting do
+            local left = math.max(0, math.ceil((deadline - GetGameTimer()) / 1000))
+            if left ~= lastLeft then
+                lastLeft = left
+                SendNUIMessage({ action = 'timer', seconds = left })
+            end
             if IsPedDeadOrDying(PlayerPedId(), true) then
                 TriggerServerEvent('jm_photostudio:cancel')
                 stopShooting()
             end
-            Wait(500)
+            Wait(250)
         end
     end)
 end)
@@ -215,6 +267,8 @@ CreateThread(function()
     prompts.start = newPrompt(Config.Keys.Start, Locale.prompt)
     prompts.join = newPrompt(Config.Keys.Join, Locale.join)
     prompts.leave = newPrompt(Config.Keys.Leave, Locale.leave)
+    prompts.sit = newPrompt(Config.Keys.Sit, Locale.sit)
+    prompts.stand = newPrompt(Config.Keys.Sit, Locale.stand)
     for _, s in ipairs(Config.Studios) do
         spawnProp(s)
         addBlip(s)
@@ -252,6 +306,7 @@ AddEventHandler('onResourceStop', function(r)
     if r ~= GetCurrentResourceName() then return end
     for _, p in pairs(prompts) do Citizen.InvokeNative(0x00EDE88D4D13CF59, p.id) end
     for _, o in ipairs(props) do if DoesEntityExist(o) then DeleteEntity(o) end end
+    if chair and DoesEntityExist(chair) then DeleteEntity(chair) end
     for _, b in ipairs(blips) do RemoveBlip(b) end
     if cam then DestroyCam(cam, false) end
     if pose then release() end
