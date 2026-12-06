@@ -15,22 +15,9 @@ local function near(src, pos, radius)
     return #(GetEntityCoords(GetPlayerPed(src)) - pos) <= radius
 end
 
-local function inFrame()
-    local n = 0
-    for _, id in ipairs(GetPlayers()) do
-        if near(tonumber(id), Config.Frame, Config.FrameRadius + 0.5) then n = n + 1 end
-    end
-    return n
-end
-
 local function character(src)
     local user = Core.getUser(src)
     return user and user.getUsedCharacter
-end
-
-local function active()
-    if session and os.time() - session.t > Config.SessionTime then session = nil end
-    return session
 end
 
 local function log(src, char, msg)
@@ -41,6 +28,39 @@ local function cheapest()
     local p
     for _, v in pairs(Config.Prices) do p = (not p or v < p) and v or p end
     return p
+end
+
+local function poserIndex(src)
+    for i, p in ipairs(session and session.posers or {}) do
+        if p == src then return i end
+    end
+end
+
+local function sync()
+    for i, p in ipairs(session.posers) do
+        TriggerClientEvent('jm_photostudio:pose', p, session.format, i)
+    end
+    TriggerClientEvent('jm_photostudio:state', session.owner, session.format, #session.posers)
+end
+
+local function endSession(notify)
+    local s = session
+    if not s then return end
+    session = nil
+    GlobalState.jm_photostudio = false
+    for _, p in ipairs(s.posers) do
+        TriggerClientEvent('jm_photostudio:release', p)
+        if notify then Core.NotifyRightTip(p, Locale.ended, 4000) end
+    end
+    TriggerClientEvent('jm_photostudio:close', s.owner)
+end
+
+local function removePoser(src)
+    local i = poserIndex(src)
+    if not i then return end
+    table.remove(session.posers, i)
+    TriggerClientEvent('jm_photostudio:release', src)
+    sync()
 end
 
 local function shoot(src, char, fmt, image)
@@ -68,32 +88,58 @@ RegisterNetEvent('jm_photostudio:start', function()
     if not char then return end
     if not near(src, Config.Camera, Config.Radius + 1.0) then return Core.NotifyRightTip(src, Locale.too_far, 4000) end
     if not cooldown(src, 'start', Config.Cooldown) then return end
-    local s = active()
-    if s and s.owner ~= src then return Core.NotifyRightTip(src, Locale.busy, 4000) end
+    if session then return Core.NotifyRightTip(src, Locale.busy, 4000) end
     if char.money < cheapest() then return Core.NotifyRightTip(src, Locale.poor, 4000) end
-    session = { owner = src, t = os.time() }
-    TriggerClientEvent('jm_photostudio:open', src, Config.Prices)
+    session = { owner = src, t = os.time(), format = Config.DefaultFormat, posers = {} }
+    GlobalState.jm_photostudio = true
+    TriggerClientEvent('jm_photostudio:open', src, Config.Prices, session.format)
+end)
+
+RegisterNetEvent('jm_photostudio:join', function()
+    local src = source
+    if not character(src) then return end
+    if not near(src, Config.Camera, Config.Radius + 1.0) then return Core.NotifyRightTip(src, Locale.too_far, 4000) end
+    if not cooldown(src, 'join', Config.Cooldown) then return end
+    if not session then return Core.NotifyRightTip(src, Locale.no_session, 4000) end
+    if session.owner == src or poserIndex(src) then return end
+    if #session.posers >= Config.FormatById[session.format].max then return Core.NotifyRightTip(src, Locale.stage_full, 4000) end
+    session.posers[#session.posers + 1] = src
+    sync()
+end)
+
+RegisterNetEvent('jm_photostudio:leave', function()
+    removePoser(source)
+end)
+
+RegisterNetEvent('jm_photostudio:format', function(fmt)
+    local src = source
+    if type(fmt) ~= 'string' or not Config.FormatById[fmt] or not Config.Prices[fmt] then return end
+    if not session or session.owner ~= src then return end
+    if not cooldown(src, 'format', 500) then return end
+    if #session.posers <= Config.FormatById[fmt].max then session.format = fmt end
+    sync()
 end)
 
 RegisterNetEvent('jm_photostudio:cancel', function()
-    local s = active()
-    if s and s.owner == source then session = nil end
+    if session and session.owner == source then endSession(true) end
 end)
 
 RegisterNetEvent('jm_photostudio:shoot', function(fmt, image)
     local src = source
-    if type(fmt) ~= 'string' or not Config.FormatById[fmt] or not Config.Prices[fmt] then return end
-    if type(image) ~= 'string' or #image > Config.MaxImage then return end
-    local s = active()
-    if not s or s.owner ~= src then return end
-    session = nil
+    if type(fmt) ~= 'string' or type(image) ~= 'string' or #image > Config.MaxImage then return end
+    local s = session
+    if not s or s.owner ~= src or s.format ~= fmt then return end
+    local n = 0
+    for _, p in ipairs(s.posers) do
+        if near(p, Config.Frame, Config.FrameRadius + 1.0) then n = n + 1 end
+    end
+    endSession(false)
     local char = character(src)
     if not char then return end
     if image:sub(1, 23) ~= 'data:image/jpeg;base64,' or image:find('[^%w%+/=]', 24) then
         return log(src, char, 'rejected malformed photo')
     end
     if not near(src, Config.Camera, Config.Radius + 2.0) then return Core.NotifyRightTip(src, Locale.too_far, 4000) end
-    local n = inFrame()
     if n == 0 then return Core.NotifyRightTip(src, Locale.empty, 4000) end
     if n > Config.FormatById[fmt].max then return Core.NotifyRightTip(src, Locale.too_many, 4000) end
     if busy[src] then return end
@@ -114,15 +160,27 @@ Inv:registerUsableItem(Config.Item, function(data)
     TriggerLatentClientEvent('jm_photostudio:show', src, 200000, image, meta.description, meta.format)
 end, RES)
 
+CreateThread(function()
+    GlobalState.jm_photostudio = false
+    while true do
+        Wait(5000)
+        if session and os.time() - session.t > Config.SessionTime then endSession(true) end
+    end
+end)
+
 AddEventHandler('playerDropped', function()
     local s = source
     busy[s] = nil
-    if session and session.owner == s then session = nil end
+    if session then
+        if session.owner == s then endSession(true) else removePoser(s) end
+    end
     for k in pairs(last) do
         if k:find('^' .. s .. ':') then last[k] = nil end
     end
 end)
 
 AddEventHandler('onResourceStop', function(r)
-    if r == RES then Inv:unRegisterUsableItem(Config.Item) end
+    if r ~= RES then return end
+    Inv:unRegisterUsableItem(Config.Item)
+    GlobalState.jm_photostudio = false
 end)

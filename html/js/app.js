@@ -82,11 +82,15 @@
     const bad = n === 0 ? 'empty' : n > fmt.max ? 'too_many' : null;
     $('status').textContent = bad ? t(bad) : '';
     $('shoot').disabled = !!bad || busy;
+    $('formats').querySelectorAll('.chip').forEach(c => { c.disabled = n > c.fmt.max; });
   }
 
   const money = v => `$${Number(v || 0).toFixed(2)}`;
 
-  function pick(f, chip) {
+  function select(id) {
+    const chip = [...$('formats').querySelectorAll('.chip')].find(c => c.fmt.id === id);
+    if (!chip) return;
+    const f = chip.fmt;
     fmt = f;
     $('formats').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
     $('current').textContent = t('fmt_' + f.id);
@@ -99,9 +103,10 @@
     const grid = $('formats');
     grid.replaceChildren();
     fmt = null;
-    formats.filter(f => prices[f.id] != null).forEach((f, i) => {
+    formats.filter(f => prices[f.id] != null).forEach(f => {
       const b = document.createElement('button');
       b.className = 'chip';
+      b.fmt = f;
       const shape = document.createElement('span');
       shape.className = 'shape';
       shape.style.aspectRatio = `${f.w} / ${f.h}`;
@@ -110,9 +115,8 @@
       const price = document.createElement('small');
       price.textContent = money(prices[f.id]);
       b.append(shape, name, price);
-      b.onclick = () => pick(f, b);
+      b.onclick = () => { if (fmt !== f) post('format', { id: f.id }); };
       grid.append(b);
-      if (i === 0) pick(f, b);
     });
   }
 
@@ -167,12 +171,14 @@
       busy = false;
       localize();
       renderFormats();
+      select(m.format);
       if (!fmt) return post('cancel');
       $('finder').hidden = false;
       $('app').hidden = false;
       $('cancel').focus();
-    } else if (m.action === 'count') {
-      setCount(m.count || 0);
+    } else if (m.action === 'state') {
+      count = m.count || 0;
+      select(m.format);
     } else if (m.action === 'close') {
       $('app').hidden = true;
       $('finder').hidden = true;

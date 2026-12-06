@@ -1,5 +1,9 @@
-local prop, cam, group, prompt
+local Core = exports.vorp_core:GetCore()
+local prop, cam, group
+local prompts = {}
 local shooting, viewing = false, false
+local pose, returnTo
+local MOVE = { 0x4D8FB4C1, 0xFDA83190, 0x8FFC75D6, 0xD9D0E1C0, 0xDB096B85, 0xDE794E3E }
 
 local function newPrompt(key, text)
     local id = Citizen.InvokeNative(0x04F97DE45A519419, Citizen.ResultAsInteger())
@@ -20,6 +24,14 @@ local function setPrompt(p, show)
     Citizen.InvokeNative(0x8A0FB4D03A630D21, p.id, show)
 end
 
+local function showGroup()
+    Citizen.InvokeNative(0xC65A45D4453C2627, group, CreateVarString(10, 'LITERAL_STRING', Locale.title), 0, 0, 0, 0)
+end
+
+local function pressed(p)
+    return Citizen.InvokeNative(0xC92AC953F0A982AE, p.id, 0, Citizen.ResultAsInteger()) == 1
+end
+
 local function spawnProp()
     RequestModel(Config.PropModel)
     local t = GetGameTimer() + 5000
@@ -33,13 +45,10 @@ local function spawnProp()
     FreezeEntityPosition(prop, true)
 end
 
-local function inFrame()
-    local n = 0
-    for _, p in ipairs(GetActivePlayers()) do
-        local ped = GetPlayerPed(p)
-        if DoesEntityExist(ped) and #(GetEntityCoords(ped) - Config.Frame) <= Config.FrameRadius then n = n + 1 end
-    end
-    return n
+local function place(ped, pos, heading)
+    local found, gz = GetGroundZFor_3dCoord(pos.x, pos.y, pos.z + 1.0, false)
+    SetEntityCoordsNoOffset(ped, pos.x, pos.y, found and gz or pos.z, false, false, false)
+    if heading then SetEntityHeading(ped, heading) end
 end
 
 local function stopShooting()
@@ -53,8 +62,51 @@ local function stopShooting()
     DisplayHud(true)
 end
 
-RegisterNetEvent('jm_photostudio:open', function(prices)
-    if shooting or viewing then return end
+local function release()
+    if not pose then return end
+    pose = nil
+    setPrompt(prompts.leave, false)
+    local ped = PlayerPedId()
+    if returnTo and not IsPedDeadOrDying(ped, true) then place(ped, returnTo.xyz, returnTo.w) end
+    returnTo = nil
+end
+
+local function pin()
+    while pose do
+        local ped = PlayerPedId()
+        for _, c in ipairs(MOVE) do DisableControlAction(0, c, true) end
+        if IsPedDeadOrDying(ped, true) then
+            TriggerServerEvent('jm_photostudio:leave')
+            release()
+            break
+        end
+        if #(GetEntityCoords(ped).xy - pose.pos.xy) > Config.PinDistance then place(ped, pose.pos, pose.heading) end
+        setPrompt(prompts.leave, true)
+        showGroup()
+        if pressed(prompts.leave) then TriggerServerEvent('jm_photostudio:leave') end
+        Wait(0)
+    end
+end
+
+RegisterNetEvent('jm_photostudio:pose', function(fmt, i)
+    local pos = Config.SlotCoords(fmt, i)
+    if not pos then return end
+    local ped = PlayerPedId()
+    local first = pose == nil
+    if first then
+        local c = GetEntityCoords(ped)
+        returnTo = vector4(c.x, c.y, c.z, GetEntityHeading(ped))
+        Core.NotifyRightTip(Locale.posing, 4000)
+    end
+    pose = { pos = pos, heading = (Config.Heading + 180.0) % 360.0 }
+    place(ped, pose.pos, pose.heading)
+    if first then CreateThread(pin) end
+end)
+
+RegisterNetEvent('jm_photostudio:release', release)
+
+RegisterNetEvent('jm_photostudio:open', function(prices, fmt)
+    if shooting or viewing or pose then return TriggerServerEvent('jm_photostudio:cancel') end
     shooting = true
     local l = Config.Lens
     cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', l.x, l.y, l.z, Config.Pitch, 0.0, Config.Heading, Config.Fov, false, 0)
@@ -63,15 +115,9 @@ RegisterNetEvent('jm_photostudio:open', function(prices)
     DisplayRadar(false)
     DisplayHud(false)
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', locale = Locale, prices = prices, formats = Config.Formats, count = inFrame() })
+    SendNUIMessage({ action = 'open', locale = Locale, prices = prices, formats = Config.Formats, format = fmt, count = 0 })
     CreateThread(function()
-        local last
         while shooting do
-            local n = inFrame()
-            if n ~= last then
-                last = n
-                SendNUIMessage({ action = 'count', count = n })
-            end
             if IsPedDeadOrDying(PlayerPedId(), true) then
                 TriggerServerEvent('jm_photostudio:cancel')
                 stopShooting()
@@ -81,12 +127,24 @@ RegisterNetEvent('jm_photostudio:open', function(prices)
     end)
 end)
 
+RegisterNetEvent('jm_photostudio:state', function(fmt, count)
+    if shooting then SendNUIMessage({ action = 'state', format = fmt, count = count }) end
+end)
+
+RegisterNetEvent('jm_photostudio:close', stopShooting)
+
 RegisterNetEvent('jm_photostudio:show', function(image, caption, format)
     if shooting or type(image) ~= 'string' then return end
     viewing = true
     SetNuiFocus(true, true)
     SendNUIMessage({ action = 'photo', locale = Locale, image = image, caption = caption,
         format = Config.FormatById[format] or Config.FormatById.cabinet })
+end)
+
+RegisterNUICallback('format', function(data, cb)
+    local id = data and data.id
+    if shooting and type(id) == 'string' and Config.FormatById[id] then TriggerServerEvent('jm_photostudio:format', id) end
+    cb({})
 end)
 
 RegisterNUICallback('cancel', function(_, cb)
@@ -115,21 +173,36 @@ end)
 CreateThread(function()
     spawnProp()
     group = GetRandomIntInRange(0, 0xffffff)
-    prompt = newPrompt(Config.UseKey, Locale.prompt)
+    prompts.start = newPrompt(Config.UseKey, Locale.prompt)
+    prompts.join = newPrompt(Config.JoinKey, Locale.join)
+    prompts.leave = newPrompt(Config.JoinKey, Locale.leave)
     while true do
         local sleep = 1000
         local ped = PlayerPedId()
-        local d = #(GetEntityCoords(ped) - Config.Camera)
-        if d < 15.0 then sleep = 250 end
-        if d <= Config.Radius and not shooting and not viewing and not IsPedDeadOrDying(ped, true) then
-            sleep = 0
-            setPrompt(prompt, true)
-            Citizen.InvokeNative(0xC65A45D4453C2627, group, CreateVarString(10, 'LITERAL_STRING', Locale.title), 0, 0, 0, 0)
-            if Citizen.InvokeNative(0xC92AC953F0A982AE, prompt.id, 0, Citizen.ResultAsInteger()) == 1 then
-                TriggerServerEvent('jm_photostudio:start')
+        local pos = GetEntityCoords(ped)
+        local d = #(pos - Config.Camera)
+        if d < 20.0 then sleep = 250 end
+        if not pose then
+            local ent = IsPedOnMount(ped) and GetMount(ped) or ped
+            local off = GetEntityCoords(ent) - Config.Frame
+            local flat = vector3(off.x, off.y, 0.0)
+            if #flat < Config.FrameRadius and math.abs(off.z) < 3.0 then
+                local dir = #flat > 0.01 and flat / #flat or vector3(0.0, -1.0, 0.0)
+                place(ent, Config.Frame + dir * (Config.FrameRadius + 0.3))
             end
+        end
+        local idle = d <= Config.Radius and not shooting and not viewing and not pose and not IsPedDeadOrDying(ped, true)
+        local open = GlobalState.jm_photostudio == true
+        if idle then
+            sleep = 0
+            setPrompt(prompts.start, not open)
+            setPrompt(prompts.join, open)
+            showGroup()
+            if not open and pressed(prompts.start) then TriggerServerEvent('jm_photostudio:start') end
+            if open and pressed(prompts.join) then TriggerServerEvent('jm_photostudio:join') end
         else
-            setPrompt(prompt, false)
+            setPrompt(prompts.start, false)
+            setPrompt(prompts.join, false)
         end
         Wait(sleep)
     end
@@ -137,9 +210,10 @@ end)
 
 AddEventHandler('onResourceStop', function(r)
     if r ~= GetCurrentResourceName() then return end
-    if prompt then Citizen.InvokeNative(0x00EDE88D4D13CF59, prompt.id) end
+    for _, p in pairs(prompts) do Citizen.InvokeNative(0x00EDE88D4D13CF59, p.id) end
     if prop and DoesEntityExist(prop) then DeleteEntity(prop) end
     if cam then DestroyCam(cam, false) end
+    if pose then release() end
     RenderScriptCams(false, false, 0, true, true)
     DisplayRadar(true)
     DisplayHud(true)
