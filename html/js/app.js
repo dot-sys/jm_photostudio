@@ -6,7 +6,7 @@
   }).then(r => r.json()).catch(() => ({}));
   const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 
-  let L = {}, max = 5, size = { w: 1024, h: 768 }, busy = false;
+  let L = {}, formats = [], prices = {}, fmt = null, count = 0, busy = false;
   const t = k => L[k] ?? k;
   const localize = () => document.querySelectorAll('[data-l]').forEach(e => { e.textContent = t(e.dataset.l); });
 
@@ -57,6 +57,7 @@
   let grab = null;
 
   function develop(src) {
+    const size = { w: fmt.w, h: fmt.h };
     const out = document.createElement('canvas');
     out.width = size.w;
     out.height = size.h;
@@ -75,10 +76,44 @@
   }
 
   function setCount(n) {
-    $('count').textContent = t('people').replace('%d', n).replace('%d', max);
-    const bad = n === 0 ? 'empty' : n > max ? 'too_many' : null;
+    count = n;
+    if (!fmt) return;
+    $('count').textContent = t('people').replace('%d', n).replace('%d', fmt.max);
+    const bad = n === 0 ? 'empty' : n > fmt.max ? 'too_many' : null;
     $('status').textContent = bad ? t(bad) : '';
     $('shoot').disabled = !!bad || busy;
+  }
+
+  const money = v => `$${Number(v || 0).toFixed(2)}`;
+
+  function pick(f, chip) {
+    fmt = f;
+    $('formats').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
+    $('current').textContent = t('fmt_' + f.id);
+    $('price').textContent = money(prices[f.id]);
+    $('finder').style.setProperty('--ar', `${f.w} / ${f.h}`);
+    setCount(count);
+  }
+
+  function renderFormats() {
+    const grid = $('formats');
+    grid.replaceChildren();
+    fmt = null;
+    formats.filter(f => prices[f.id] != null).forEach((f, i) => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      const shape = document.createElement('span');
+      shape.className = 'shape';
+      shape.style.aspectRatio = `${f.w} / ${f.h}`;
+      const name = document.createElement('span');
+      name.textContent = t('fmt_' + f.id);
+      const price = document.createElement('small');
+      price.textContent = money(prices[f.id]);
+      b.append(shape, name, price);
+      b.onclick = () => pick(f, b);
+      grid.append(b);
+      if (i === 0) pick(f, b);
+    });
   }
 
   async function shoot() {
@@ -95,7 +130,7 @@
     } catch (e) { console.error(e); }
     $('flash').hidden = false;
     setTimeout(() => { $('flash').hidden = true; }, 600);
-    post('photo', { image });
+    post('photo', { image, format: fmt.id });
   }
 
   function cancel() {
@@ -126,12 +161,13 @@
     const m = e.data || {};
     if (m.action === 'open') {
       L = m.locale || {};
-      max = m.max || 5;
-      size = { w: m.width || 1024, h: m.height || 768 };
+      formats = m.formats || [];
+      prices = m.prices || {};
+      count = m.count || 0;
       busy = false;
       localize();
-      $('price').textContent = `$${Number(m.price || 0).toFixed(2)}`;
-      setCount(m.count || 0);
+      renderFormats();
+      if (!fmt) return post('cancel');
       $('finder').hidden = false;
       $('app').hidden = false;
       $('cancel').focus();
@@ -144,6 +180,8 @@
       if (typeof m.image !== 'string' || !m.image.startsWith('data:image/jpeg;base64,')) return post('closePhoto');
       L = m.locale || L;
       localize();
+      const f = m.format || { w: 4, h: 3 };
+      $('picture').style.setProperty('--ar', `${f.w} / ${f.h}`);
       $('picture').src = m.image;
       $('caption').textContent = m.caption || '';
       $('viewer').hidden = false;

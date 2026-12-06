@@ -37,11 +37,18 @@ local function log(src, char, msg)
     print(('[%s] %s (%s): %s'):format(RES, char and char.charIdentifier or '?', GetPlayerName(src) or src, msg))
 end
 
-local function shoot(src, char, image)
+local function cheapest()
+    local p
+    for _, v in pairs(Config.Prices) do p = (not p or v < p) and v or p end
+    return p
+end
+
+local function shoot(src, char, fmt, image)
+    local price = Config.Prices[fmt]
     if not Inv:canCarryItem(src, Config.Item, 1) then
         return Core.NotifyRightTip(src, Locale.full, 4000)
     end
-    if char.money < Config.Price then
+    if char.money < price then
         return Core.NotifyRightTip(src, Locale.poor, 4000)
     end
     local id = ('%d%06d'):format(os.time(), math.random(0, 999999))
@@ -49,8 +56,9 @@ local function shoot(src, char, image)
         log(src, char, 'photo save failed')
         return Core.NotifyRightTip(src, Locale.failed, 4000)
     end
-    char.removeCurrency(0, Config.Price)
-    Inv:addItem(src, Config.Item, 1, { photo = id, description = Locale.photo_desc:format(os.date('%d.%m')) })
+    char.removeCurrency(0, price)
+    Inv:addItem(src, Config.Item, 1, { photo = id, format = fmt,
+        description = Locale['fmt_' .. fmt] .. '. ' .. Locale.photo_desc:format(os.date('%d.%m')) })
     Core.NotifyRightTip(src, Locale.done, 4000)
 end
 
@@ -62,9 +70,9 @@ RegisterNetEvent('jm_photostudio:start', function()
     if not cooldown(src, 'start', Config.Cooldown) then return end
     local s = active()
     if s and s.owner ~= src then return Core.NotifyRightTip(src, Locale.busy, 4000) end
-    if char.money < Config.Price then return Core.NotifyRightTip(src, Locale.poor, 4000) end
+    if char.money < cheapest() then return Core.NotifyRightTip(src, Locale.poor, 4000) end
     session = { owner = src, t = os.time() }
-    TriggerClientEvent('jm_photostudio:open', src, Config.Price)
+    TriggerClientEvent('jm_photostudio:open', src, Config.Prices)
 end)
 
 RegisterNetEvent('jm_photostudio:cancel', function()
@@ -72,8 +80,9 @@ RegisterNetEvent('jm_photostudio:cancel', function()
     if s and s.owner == source then session = nil end
 end)
 
-RegisterNetEvent('jm_photostudio:shoot', function(image)
+RegisterNetEvent('jm_photostudio:shoot', function(fmt, image)
     local src = source
+    if type(fmt) ~= 'string' or not Config.FormatById[fmt] or not Config.Prices[fmt] then return end
     if type(image) ~= 'string' or #image > Config.MaxImage then return end
     local s = active()
     if not s or s.owner ~= src then return end
@@ -86,10 +95,10 @@ RegisterNetEvent('jm_photostudio:shoot', function(image)
     if not near(src, Config.Camera, Config.Radius + 2.0) then return Core.NotifyRightTip(src, Locale.too_far, 4000) end
     local n = inFrame()
     if n == 0 then return Core.NotifyRightTip(src, Locale.empty, 4000) end
-    if n > Config.MaxPeople then return Core.NotifyRightTip(src, Locale.too_many, 4000) end
+    if n > Config.FormatById[fmt].max then return Core.NotifyRightTip(src, Locale.too_many, 4000) end
     if busy[src] then return end
     busy[src] = true
-    local ok, err = pcall(shoot, src, char, image)
+    local ok, err = pcall(shoot, src, char, fmt, image)
     busy[src] = nil
     if not ok then log(src, char, err) end
 end)
@@ -102,7 +111,7 @@ Inv:registerUsableItem(Config.Item, function(data)
     local id = type(meta.photo) == 'string' and meta.photo:match('^%d+$')
     local image = id and LoadResourceFile(RES, 'server/photos/' .. id .. '.txt')
     if not image then return Core.NotifyRightTip(src, Locale.lost, 4000) end
-    TriggerLatentClientEvent('jm_photostudio:show', src, 200000, image, meta.description)
+    TriggerLatentClientEvent('jm_photostudio:show', src, 200000, image, meta.description, meta.format)
 end, RES)
 
 AddEventHandler('playerDropped', function()

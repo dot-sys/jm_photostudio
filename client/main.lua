@@ -53,7 +53,7 @@ local function stopShooting()
     DisplayHud(true)
 end
 
-RegisterNetEvent('jm_photostudio:open', function(price)
+RegisterNetEvent('jm_photostudio:open', function(prices)
     if shooting or viewing then return end
     shooting = true
     local l = Config.Lens
@@ -63,8 +63,7 @@ RegisterNetEvent('jm_photostudio:open', function(price)
     DisplayRadar(false)
     DisplayHud(false)
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', locale = Locale, price = price, max = Config.MaxPeople, count = inFrame(),
-        width = Config.PhotoWidth, height = Config.PhotoHeight })
+    SendNUIMessage({ action = 'open', locale = Locale, prices = prices, formats = Config.Formats, count = inFrame() })
     CreateThread(function()
         local last
         while shooting do
@@ -82,11 +81,12 @@ RegisterNetEvent('jm_photostudio:open', function(price)
     end)
 end)
 
-RegisterNetEvent('jm_photostudio:show', function(image, caption)
+RegisterNetEvent('jm_photostudio:show', function(image, caption, format)
     if shooting or type(image) ~= 'string' then return end
     viewing = true
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'photo', locale = Locale, image = image, caption = caption })
+    SendNUIMessage({ action = 'photo', locale = Locale, image = image, caption = caption,
+        format = Config.FormatById[format] or Config.FormatById.cabinet })
 end)
 
 RegisterNUICallback('cancel', function(_, cb)
@@ -96,9 +96,9 @@ RegisterNUICallback('cancel', function(_, cb)
 end)
 
 RegisterNUICallback('photo', function(data, cb)
-    local img = data and data.image
-    if shooting and type(img) == 'string' and #img < 1000000 then
-        TriggerLatentServerEvent('jm_photostudio:shoot', 200000, img)
+    local img, fmt = data and data.image, data and data.format
+    if shooting and type(img) == 'string' and #img < 1000000 and type(fmt) == 'string' and Config.FormatById[fmt] then
+        TriggerLatentServerEvent('jm_photostudio:shoot', 200000, fmt, img)
     else
         TriggerServerEvent('jm_photostudio:cancel')
     end

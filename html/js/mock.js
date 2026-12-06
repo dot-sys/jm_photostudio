@@ -5,19 +5,21 @@
     return new Response('{}');
   };
   const locale = {
+    format: 'Format', fmt_portrait: 'Porträt', fmt_cabinet: 'Gruppenbild', fmt_panorama: 'Panorama',
     title: 'Photoatelier', subtitle: 'Lichtbilder seit 1899', section: 'Im Bild', people: '%d / %d Personen',
     too_many: 'Zu viele Personen im Bild.', empty: 'Niemand steht im Bild.', price: 'Preis',
     hint: 'Stellt euch vor die Kamera und posiert. Du bestimmst, wann ausgelöst wird.',
     shoot: 'Auslösen', cancel: 'Abbrechen', close: 'Schließen', studio: 'Photoatelier',
   };
   const c = document.createElement('canvas');
-  c.width = 400; c.height = 300;
+  const formats = [{ id: 'portrait', w: 768, h: 1024, max: 1 }, { id: 'cabinet', w: 1024, h: 768, max: 5 }, { id: 'panorama', w: 1280, h: 640, max: 5 }];
+  c.width = 300; c.height = 400;
   const g = c.getContext('2d');
-  g.fillStyle = '#7d6f5a'; g.fillRect(0, 0, 400, 300);
+  g.fillStyle = '#7d6f5a'; g.fillRect(0, 0, 300, 400);
   g.fillStyle = '#1a1410'; g.fillRect(170, 90, 60, 160);
   if (location.hash === '#photo') {
-    window.postMessage({ action: 'photo', locale, image: c.toDataURL('image/jpeg'), caption: 'Aufgenommen am 06.12.1899 im Photoatelier.' }, '*');
+    window.postMessage({ action: 'photo', locale, image: c.toDataURL('image/jpeg'), caption: 'Porträt. Aufgenommen am 06.12.1899 im Photoatelier.', format: formats[0] }, '*');
   } else {
-    window.postMessage({ action: 'open', locale, price: 100, max: 5, count: 3 }, '*');
+    window.postMessage({ action: 'open', locale, formats, prices: { portrait: 50, cabinet: 100, panorama: 125 }, count: 3 }, '*');
   }
 })();
