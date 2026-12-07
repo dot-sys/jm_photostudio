@@ -64,6 +64,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 
 .formats { grid-template-columns: repeat(4, 1fr); }
+.backdrops { grid-template-columns: repeat(5, 1fr); }
 .formats .chip { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
 .formats .shape { border: 1px solid currentColor; height: 28px; }
 .formats small { font-size: 11px; font-style: italic; color: var(--paper-faint); }
@@ -83,7 +84,19 @@ body.aiming.dragging { cursor: move; }
 .finder::after { width: 1px; height: 24px; transform: translate(-50%, -50%); }
 .flash { position: fixed; inset: 0; background: var(--paper); animation: flash .6s var(--ease) forwards; pointer-events: none; }
 @keyframes flash { from { opacity: .95; } to { opacity: 0; } }
-
+.key-prompt { position: fixed; transform: translate(-50%, -50%); min-width: 30px; text-align: center; white-space: nowrap;
+  background: var(--ink); border: 1px solid var(--rule-strong); border-bottom: 2px solid var(--red);
+  border-radius: 2px; padding: 4px 9px; font-size: 15px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,.6);
+  pointer-events: none; transition: left 50ms linear, top 50ms linear; }
+.key-prompt span { margin-left: 8px; font-weight: normal; letter-spacing: 1px; }
+.key-bar { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); display: flex; gap: 16px; align-items: center;
+  background: var(--ink-3); border: 1px solid var(--rule-strong); border-left: 3px solid var(--red); padding: 7px 16px;
+  font-size: 12px; color: var(--paper-dim); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0,0,0,.6); pointer-events: none; animation: fade .2s var(--ease); }
+.key-bar[hidden], .section[hidden] { display: none; }
+input[type=range] { width: 100%; accent-color: var(--red-hi); cursor: pointer; }
+.key-bar b { margin-right: 6px; padding: 1px 7px; color: var(--paper); background: var(--ink); border: 1px solid var(--rule-strong);
+  border-bottom: 2px solid var(--red); border-radius: 2px; text-transform: none; }
 .viewer { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 18px; background: var(--ink-3); animation: fade .3s var(--ease); perspective: 1600px; }
 :root { --hand: cursive; --ink-hand: #1a1410; }

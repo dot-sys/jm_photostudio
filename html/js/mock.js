@@ -9,7 +9,8 @@
   const locale = {
     format: 'Format', fmt_portrait: 'Porträt', fmt_cabinet: 'Gruppenbild', fmt_panorama: 'Panorama',
     flip: 'Umdrehen', dedicate: 'Widmen', dedication: 'Schreibe eine Widmung …',
-    title: 'Photoatelier', time: 'Verbleibend', aim_hint: 'Ziehen schwenkt, Mausrad zoomt, Doppelklick setzt zurück.', fmt_couple: 'Paar', section: 'Im Bild', people: '%d / %d Personen',
+    title: 'Photoatelier', time: 'Verbleibend', selfpose: 'Posieren', key_drag: 'Ziehen', key_wheel: 'Mausrad', height: 'Höhe', backdrop: 'Hintergrund', bd_white: 'Weiß', bd_grey: 'Atelier', bd_drape: 'Vorhang', bd_sky: 'Himmel', bd_landscape: 'Landschaft',
+    key_esc: 'Esc', aim_pan: 'Schwenken', aim_zoom: 'Zoomen', fmt_couple: 'Paar', section: 'Im Bild', people: '%d / %d Personen',
     too_many: 'Zu viele Personen im Bild.', empty: 'Niemand steht im Bild.', price: 'Preis',
     hint: 'Andere stellen sich mit R an der Kamera ins Bild. Du bestimmst, wann ausgelöst wird.',
     shoot: 'Auslösen', cancel: 'Abbrechen', close: 'Schließen', studio: 'Photoatelier',
@@ -25,8 +26,8 @@
       taken: 'Aufgenommen am 06.12.1899 im Photoatelier Valentine.', dedication: '', canWrite: true, maxLength: 280,
       viewer: { studioName: 'Photoatelier', handFont: '"Segoe Script", "Lucida Handwriting", "Brush Script MT", cursive', inkColor: '#1a1410' } }, '*');
   } else {
-    window.postMessage({ action: 'open', locale, formats, prices: { portrait: 50, couple: 75, cabinet: 100, panorama: 125 }, format: 'cabinet', count: 0, pitch: -4, fov: 45,
-      aim: { yaw: 35, pitchMin: -25, pitchMax: 15, fovMin: 12, fovMax: 70, sensitivity: 0.08, zoomStep: 2.5 } }, '*');
+    window.postMessage({ action: 'open', locale, formats, prices: { portrait: 50, couple: 75, cabinet: 100, panorama: 125 }, format: 'cabinet', count: 0, backdrops: ['white', 'grey', 'drape', 'sky', 'landscape'].map(id => ({ id })), backdrop: 'white', pitch: -4, fov: 45, height: 0.95,
+      aim: { yaw: 12, pitchMin: -10, pitchMax: 6, fovMin: 20, fovMax: 70, heightMin: 0.15, heightMax: 1.2, sensitivity: 0.03, zoomStep: 2.5 } }, '*');
     setTimeout(() => window.postMessage({ action: 'state', format: 'cabinet', count: 3 }, '*'), 300);
     window.postMessage({ action: 'timer', seconds: 287 }, '*');
   }

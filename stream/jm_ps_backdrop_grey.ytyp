@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CMapTypes>
+  <extensions />
+  <archetypes>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="60.0" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-1.65" y="0.0" z="0.0" />
+      <bbMax x="1.65" y="0.0" z="4.0" />
+      <bsCentre x="0.0" y="0.0" z="2.0" />
+      <bsRadius value="2.5927784" />
+      <hdTextureDist value="15.0" />
+      <name>jm_ps_backdrop_grey</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary />
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>jm_ps_backdrop_grey</assetName>
+      <extensions />
+    </Item>
+  </archetypes>
+  <name>jm_ps_backdrop_grey</name>
+  <dependencies />
+  <compositeEntityTypes />
+</CMapTypes>

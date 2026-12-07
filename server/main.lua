@@ -24,6 +24,10 @@ local function log(src, char, msg)
     print(('[%s] %s (%s): %s'):format(RES, char and char.charIdentifier or '?', src and GetPlayerName(src) or '-', msg))
 end
 
+local function dbg(msg, ...)
+    if Config.Debug then print(('^3[%s dbg]^7 ' .. msg):format(RES, ...)) end
+end
+
 local function notify(src, text)
     Core.NotifyRightTip(src, text, 4000)
 end
@@ -40,7 +44,12 @@ end
 
 Store.file = {
     get = function(key) return LoadResourceFile(RES, storeFile(key)) end,
-    put = function(key, data) return SaveResourceFile(RES, storeFile(key), data, -1) == true end,
+    put = function(key, data)
+        local ret = SaveResourceFile(RES, storeFile(key), data, -1)  -- return value differs between server builds; read back instead
+        local saved = LoadResourceFile(RES, storeFile(key))
+        dbg('file put %s | SaveResourceFile -> %s | wrote %d, read back %s', storeFile(key), tostring(ret), #data, saved and #saved or 'nil')
+        return saved ~= nil and #saved == #data
+    end,
 }
 
 Store.mysql = {
@@ -175,10 +184,14 @@ end
 
 local function shoot(src, char, sid, fmt, image)
     local cost = price(sid, fmt)
-    if not Inv:canCarryItem(src, Config.Item, 1) then return notify(src, Locale.full) end
+    local carry = Inv:canCarryItem(src, Config.Item, 1)
+    dbg('shoot %s %s | cost %s | money %s | canCarry %s %s | storage %s', sid, fmt, tostring(cost), tostring(char.money), Config.Item, tostring(carry), Config.Storage.type)
+    if not carry then return notify(src, Locale.full) end
     if char.money < cost then return notify(src, Locale.poor) end
     local id = ('%d%06d'):format(os.time(), math.random(0, 999999))
-    if not storage.put(id, image) then
+    local stored = storage.put(id, image)
+    dbg('shoot %s stored %s', id, tostring(stored))
+    if not stored then
         log(src, char, 'photo save failed')
         return notify(src, Locale.failed)
     end
@@ -213,9 +226,10 @@ RegisterNetEvent('jm_photostudio:start', function(sid)
             if not fmt and price(sid, f.id) then fmt = f.id end
         end
     end
-    sessions[sid] = { owner = src, t = os.time(), format = fmt, posers = {} }
+    sessions[sid] = { owner = src, t = os.time(), format = fmt, posers = { src } }
     GlobalState['jm_photostudio:' .. sid] = true
     TriggerClientEvent('jm_photostudio:open', src, sid, prices(sid), fmt, Config.SessionTime)
+    sync(sid)
 end)
 
 RegisterNetEvent('jm_photostudio:join', function(sid)
@@ -227,6 +241,17 @@ RegisterNetEvent('jm_photostudio:join', function(sid)
     local s = sessions[sid]
     if not s then return notify(src, Locale.no_session) end
     if ownerSession(src) or findPoser(src) then return end
+    if #s.posers >= Config.FormatById[s.format].max then return notify(src, Locale.stage_full) end
+    s.posers[#s.posers + 1] = src
+    sync(sid)
+end)
+
+RegisterNetEvent('jm_photostudio:selfpose', function()
+    local src = source
+    local sid, s = ownerSession(src)
+    if not s or not character(src) or findPoser(src) then return end
+    if not cooldown(src, 'selfpose', Config.Cooldown) then return end
+    if not near(src, Config.StudioById[sid].camera, Config.PromptRadius + 2.0) then return notify(src, Locale.too_far) end
     if #s.posers >= Config.FormatById[s.format].max then return notify(src, Locale.stage_full) end
     s.posers[#s.posers + 1] = src
     sync(sid)
@@ -245,6 +270,15 @@ RegisterNetEvent('jm_photostudio:format', function(fmt)
     sync(sid)
 end)
 
+-- backdrop stays after the session; every client swaps its local wall prop from GlobalState
+RegisterNetEvent('jm_photostudio:backdrop', function(id)
+    local src = source
+    local sid, s = ownerSession(src)
+    if not s or type(id) ~= 'string' or not Config.BackdropById[id] or not Config.StudioById[sid].backdrop then return end
+    if not cooldown(src, 'backdrop', 500) then return end
+    GlobalState['jm_photostudio:bd:' .. sid] = id
+end)
+
 RegisterNetEvent('jm_photostudio:cancel', function()
     local sid = ownerSession(source)
     if sid then endSession(sid, true) end
@@ -252,21 +286,26 @@ end)
 
 RegisterNetEvent('jm_photostudio:shoot', function(fmt, image)
     local src = source
-    if type(fmt) ~= 'string' or type(image) ~= 'string' or #image > Config.MaxImage then return end
+    dbg('shoot event from %s | fmt %s | image %s (max %s)', src, tostring(fmt), type(image) == 'string' and #image or type(image), tostring(Config.MaxImage))
+    if type(fmt) ~= 'string' or type(image) ~= 'string' or #image > Config.MaxImage then return dbg('shoot rejected: type/size') end
     local sid, s = ownerSession(src)
-    if not s or s.format ~= fmt then return end
+    if not s or s.format ~= fmt then return dbg('shoot rejected: no session or format %s ~= %s', tostring(fmt), tostring(s and s.format)) end
     local studio = Config.StudioById[sid]
     local n = 0
     for _, p in ipairs(s.posers) do
-        if near(p, studio.frame, studio.stage.radius + 1.0) then n = n + 1 end
+        if near(p, studio.frame, studio.stage.radius + 2.5) then n = n + 1 end  -- panorama slots sit 2 m out
+        dbg('poser %s at %.2f m from frame', p, #(GetEntityCoords(GetPlayerPed(p)) - studio.frame))
     end
     endSession(sid, false)
     local char = character(src)
-    if not char then return end
+    if not char then return dbg('shoot rejected: no character') end
     if image:sub(1, 23) ~= 'data:image/jpeg;base64,' or image:find('[^%w%+/=]', 24) then
+        dbg('shoot rejected: head %q', image:sub(1, 30))
         return log(src, char, 'rejected malformed photo')
     end
-    if not near(src, studio.camera, Config.PromptRadius + 2.0) then return notify(src, Locale.too_far) end
+    local atCamera = near(src, studio.camera, Config.PromptRadius + 2.0) or near(src, studio.frame, studio.stage.radius + 1.0)
+    dbg('shoot posers in frame %d/%d | owner at camera %s', n, #s.posers, tostring(atCamera))
+    if not atCamera then return notify(src, Locale.too_far) end
     if n == 0 then return notify(src, Locale.empty) end
     if n > Config.FormatById[fmt].max then return notify(src, Locale.too_many) end
     if busy[src] then return end
@@ -274,6 +313,7 @@ RegisterNetEvent('jm_photostudio:shoot', function(fmt, image)
     local ok, err = pcall(shoot, src, char, sid, fmt, image)
     busy[src] = nil
     if not ok then log(src, char, err) end
+    dbg('shoot done ok %s', tostring(ok))
 end)
 
 RegisterNetEvent('jm_photostudio:dedicate', function(id, text)

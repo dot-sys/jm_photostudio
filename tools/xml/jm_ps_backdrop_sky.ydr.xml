@@ -1,0 +1,147 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<RDR2Drawable version="1">
+  <Name>jm_ps_backdrop_sky</Name>
+  <Hash>jm_ps_backdrop_sky</Hash>
+  <BoundingSphereCenter x="0.0" y="0.0" z="2.0" />
+  <BoundingSphereRadius value="2.5927784" />
+  <BoundingBoxMin x="-1.65" y="0.0" z="0.0" />
+  <BoundingBoxMax x="1.65" y="0.0" z="4.0" />
+  <LodDistHigh value="9998" />
+  <LodDistMed value="9998" />
+  <LodDistLow value="9998" />
+  <LodDistVlow value="9998" />
+  <FlagsHigh value="1" />
+  <FlagsMed value="0" />
+  <FlagsLow value="0" />
+  <FlagsVlow value="0" />
+  <ShaderGroup>
+    <TextureDictionary version="1">
+      <Textures>
+        <Item>
+          <Name>jm_ps_backdrop_sky_pl</Name>
+          <Flags value="402685954" />
+        </Item>
+        <Item>
+          <Name>jm_ps_backdrop_sky_ab</Name>
+          <Flags value="402685954" />
+        </Item>
+        <Item>
+          <Name>jm_ps_backdrop_sky_nm</Name>
+          <Flags value="402685954" />
+        </Item>
+        <Item>
+          <Name>jm_ps_backdrop_sky_ma</Name>
+          <Flags value="402685954" />
+        </Item>
+        <Item>
+          <Name>ring_silver_mb</Name>
+          <Flags value="402685954" />
+        </Item>
+      </Textures>
+    </TextureDictionary>
+    <Shaders>
+      <Item>
+        <Name>standard</Name>
+        <DrawBucket value="0" />
+        <DrawBucketFlag value="false" />
+        <Parameters>
+          <BufferSizes>192</BufferSizes>
+          <Items>
+            <Item name="tintpalettetex" type="Texture" texture="jm_ps_backdrop_sky_pl" index="0" flags="402685954" />
+            <Item name="oIZmQFA_0xE9F32960" type="Texture" index="1" />
+            <Item name="diffusetex" type="Texture" texture="jm_ps_backdrop_sky_ab" index="2" flags="402685954" />
+            <Item name="detailtexarrayn" type="Texture" index="3" />
+            <Item name="bumptex" type="Texture" texture="jm_ps_backdrop_sky_nm" index="4" flags="402685954" />
+            <Item name="speculartex" type="Texture" texture="jm_ps_backdrop_sky_ma" index="5" flags="402685954" />
+            <Item name="speculartex2" type="Texture" texture="ring_silver_mb" index="6" flags="402685954" />
+            <Item name="pointclamp" type="Sampler" index="0" sampler="0" />
+            <Item name="trilinearclamp" type="Sampler" index="1" sampler="7" />
+            <Item name="diffusesampler" type="Sampler" index="2" sampler="1" />
+            <Item name="trilinearwrap" type="Sampler" index="3" sampler="13" />
+            <Item name="miplinearclamp" type="Sampler" index="4" sampler="8" />
+            <Item name="anisotropic16xwrap" type="Sampler" index="5" sampler="2" />
+            <Item name="projdecaltexarraysampler" type="Sampler" index="6" sampler="12" />
+            <Item name="miplinearwrap" type="Sampler" index="7" sampler="10" />
+            <Item name="bumpsampler" type="Sampler" index="8" sampler="3" />
+            <Item name="specsampler" type="Sampler" index="9" sampler="4" />
+            <Item name="trilinearborderblack" type="Sampler" index="10" sampler="11" />
+            <Item name="specsampler2" type="Sampler" index="11" sampler="5" />
+            <Item name="raintexturesamplerglobal" type="Sampler" index="12" sampler="6" />
+            <Item name="gcsmshadowtexturesamp" type="Sampler" index="13" sampler="9" />
+            <Item name="tintpaletteselector" type="CBuffer" buffer="0" offset="0" length="8" x="0.0" y="0.0" />
+            <Item name="detailsettings" type="CBuffer" buffer="0" offset="16" length="16" x="0.0" y="0.0" z="24.0" w="24.0" />
+            <Item name="detailindexoverride" type="CBuffer" buffer="0" offset="32" length="4" x="-1.0" />
+            <Item name="fresnel" type="CBuffer" buffer="0" offset="36" length="4" x="0.20000000298023224" />
+            <Item name="specmapintmask" type="CBuffer" buffer="0" offset="48" length="12" x="1.0" y="0.0" z="0.0" />
+            <Item name="tintoverride" type="CBuffer" buffer="0" offset="64" length="16" x="1.0" y="1.0" z="1.0" w="0.0" />
+            <Item name="pbrglassiness" type="CBuffer" buffer="0" offset="80" length="4" x="0.0" />
+            <Item name="pbrcavityrange" type="CBuffer" buffer="0" offset="84" length="4" x="0.0" />
+            <Item name="pbrtweak_metallic" type="CBuffer" buffer="0" offset="88" length="4" x="0.0" />
+            <Item name="pbrtweak_sheen" type="CBuffer" buffer="0" offset="92" length="4" x="0.0" />
+            <Item name="pbrtweak_roughness" type="CBuffer" buffer="0" offset="96" length="4" x="0.0" />
+            <Item name="pbrtweak_ao" type="CBuffer" buffer="0" offset="100" length="4" x="0.0" />
+            <Item name="pbrtweak_translucency" type="CBuffer" buffer="0" offset="104" length="4" x="0.0" />
+            <Item name="pbrtweak_fresnel" type="CBuffer" buffer="0" offset="108" length="4" x="0.0" />
+            <Item name="pbrtweak_detail" type="CBuffer" buffer="0" offset="112" length="4" x="0.0" />
+            <Item name="pbrtweak_detailindex_" type="CBuffer" buffer="0" offset="116" length="4" x="-1.0" />
+            <Item name="pbrdetail_metallic" type="CBuffer" buffer="0" offset="120" length="4" x="0.0" />
+            <Item name="pbrdetail_sheen" type="CBuffer" buffer="0" offset="124" length="4" x="0.0" />
+            <Item name="pbrdetail_roughness" type="CBuffer" buffer="0" offset="128" length="4" x="0.0" />
+            <Item name="pbrdetail_ao" type="CBuffer" buffer="0" offset="132" length="4" x="0.0" />
+            <Item name="pbrdetail_translucency" type="CBuffer" buffer="0" offset="136" length="4" x="0.0" />
+            <Item name="bumpiness" type="CBuffer" buffer="0" offset="140" length="4" x="1.0" />
+            <Item name="wetnessmultiplier" type="CBuffer" buffer="0" offset="144" length="4" x="1.0" />
+            <Item name="porosity" type="CBuffer" buffer="0" offset="148" length="4" x="0.5" />
+            <Item name="usetessellation" type="CBuffer" buffer="0" offset="152" length="4" x="0.0" />
+            <Item name="hardalphablend" type="CBuffer" buffer="0" offset="156" length="4" x="0.0" />
+            <Item name="marktaaghostingbit" type="CBuffer" buffer="0" offset="160" length="4" x="0.0" />
+            <Item name="usepaintedwetness" type="CBuffer" buffer="0" offset="164" length="4" x="0.0" />
+            <Item name="haspuddleswitch" type="CBuffer" buffer="0" offset="168" length="4" x="0.0" />
+            <Item name="puddleheightbias" type="CBuffer" buffer="0" offset="172" length="4" x="0.0" />
+            <Item name="puddlemaskscale" type="CBuffer" buffer="0" offset="176" length="4" x="2.0" />
+            <Item name="translucencyastintmask" type="CBuffer" buffer="0" offset="180" length="4" x="0.0" />
+          </Items>
+        </Parameters>
+      </Item>
+    </Shaders>
+  </ShaderGroup>
+  <LodHigh>
+    <Models>
+      <Item>
+        <Flags value="0" />
+        <HasSkin value="false" />
+        <BoneIndex value="0" />
+        <BonesCount value="0" />
+        <BoundingBoxMin x="-1.65" y="0.0" z="0.0" />
+        <BoundingBoxMax x="1.65" y="0.0" z="4.0" />
+        <Geometries>
+          <Item>
+            <BoundingBoxMin x="-1.65" y="0.0" z="0.0" />
+            <BoundingBoxMax x="1.65" y="0.0" z="4.0" />
+            <ShaderID value="0" />
+            <BoneIndex value="-1" />
+            <BonesCount value="0" />
+            <VertexLayout>
+              <Formats>399522</Formats>
+              <NonInterleaved value="true" />
+              <Semantics>PNXCTT</Semantics>
+            </VertexLayout>
+            <Vertices>
+              -1.6500000 0.0000000 0.0000000	0.0000000 -1.0000000 0.0000000 0.0000000	1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	0.0000000 1.0000000	0.0000000 1.0000000
+              -1.6500000 0.0000000 0.0000000	0.0000000 1.0000000 0.0000000 0.0000000	-1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	1.0000000 1.0000000	1.0000000 1.0000000
+              -1.6500000 0.0000000 4.0000000	0.0000000 -1.0000000 0.0000000 0.0000000	1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	0.0000000 -0.0000000	0.0000000 -0.0000000
+              -1.6500000 0.0000000 4.0000000	0.0000000 1.0000000 0.0000000 0.0000000	-1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	1.0000000 -0.0000000	1.0000000 -0.0000000
+              1.6500000 0.0000000 0.0000000	0.0000000 -1.0000000 0.0000000 0.0000000	1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	1.0000000 1.0000000	1.0000000 1.0000000
+              1.6500000 0.0000000 0.0000000	0.0000000 1.0000000 0.0000000 0.0000000	-1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	0.0000000 1.0000000	0.0000000 1.0000000
+              1.6500000 0.0000000 4.0000000	0.0000000 -1.0000000 0.0000000 0.0000000	1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	1.0000000 -0.0000000	1.0000000 -0.0000000
+              1.6500000 0.0000000 4.0000000	0.0000000 1.0000000 0.0000000 0.0000000	-1.0000000 0.0000000 0.0000000 -1.0000000	255 255 0 255	0.0000000 -0.0000000	0.0000000 -0.0000000
+            </Vertices>
+            <Indices>
+              4 2 0 3 5 1 4 6 2 3 7 5
+            </Indices>
+          </Item>
+        </Geometries>
+      </Item>
+    </Models>
+  </LodHigh>
+  </RDR2Drawable>

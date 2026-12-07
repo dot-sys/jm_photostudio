@@ -35,13 +35,29 @@
       <span id="price" class="current-label"></span>
     </div>
     <div class="hint" data-l="hint"></div>
-    <div class="hint" data-l="aim_hint"></div>
+  </div>
+  <div id="bdrow" class="section" hidden>
+    <div class="section-header">
+      <h3 data-l="backdrop"></h3>
+      <span id="bdcurrent" class="current-label"></span>
+    </div>
+    <div id="backdrops" class="chip-grid backdrops"></div>
+  </div>
+  <div id="heightrow" class="section">
+    <div class="section-header">
+      <h3 data-l="height"></h3>
+    </div>
+    <input id="height" type="range" aria-label="Höhe">
   </div>
   <div class="panel-footer">
     <button id="shoot" class="btn-primary" data-l="shoot"></button>
+    <button id="selfpose" class="btn-secondary" data-l="selfpose"></button>
     <button id="cancel" class="btn-secondary" data-l="cancel"></button>
   </div>
 </div>
+<div id="keyprompt" class="key-prompt" hidden></div>
+<div id="keys" class="key-bar" hidden></div>
+<div id="aimkeys" class="key-bar" hidden></div>
 <div id="flash" class="flash" hidden></div>
 <div id="viewer" class="viewer" hidden>
   <div id="card" class="card">

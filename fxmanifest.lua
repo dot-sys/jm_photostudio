@@ -23,6 +23,13 @@ server_scripts {
     'server/main.lua'
 }
 
+-- data_file takes no globs; one ytyp per backdrop (tools/build_backdrop.py)
+data_file 'DLC_ITYP_REQUEST' 'stream/jm_ps_backdrop_white.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/jm_ps_backdrop_grey.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/jm_ps_backdrop_drape.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/jm_ps_backdrop_sky.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/jm_ps_backdrop_landscape.ytyp'
+
 ui_page 'html/index.html'
 
 files {
